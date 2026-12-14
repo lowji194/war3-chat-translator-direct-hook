@@ -195,6 +195,14 @@ public static class NativeMethods
         return (x, Math.Max(clientY + 8, y), width, height);
     }
 
+    public static (int X, int Y) CalculateBottomRightPinPosition(
+        int workX, int workY, int workWidth, int workHeight, int windowWidth, int windowHeight, int margin = 12)
+    {
+        var x = Math.Max(workX, workX + workWidth - windowWidth - margin);
+        var y = Math.Max(workY, workY + workHeight - windowHeight - margin);
+        return (x, y);
+    }
+
     public static void PositionTopMostOverlay(nint hwnd, int x, int y, int width, int height, bool visible)
     {
         if (hwnd == nint.Zero) return;

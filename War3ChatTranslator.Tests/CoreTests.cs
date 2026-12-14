@@ -274,6 +274,15 @@ public sealed class GeminiServiceTests
         Assert.Equal("push mid now", NativeMethods.NormalizeChatForPaste("  push\r\nmid\nnow  "));
         Assert.Equal("", NativeMethods.NormalizeChatForPaste("   \r\n  "));
     }
+
+    [Fact]
+    public void CalculateBottomRightPinPosition_PlacesInsideWorkAreaAboveTaskbar()
+    {
+        var (x, y) = NativeMethods.CalculateBottomRightPinPosition(0, 0, 1920, 1032, 460, 650, 12);
+
+        Assert.Equal(1920 - 460 - 12, x);
+        Assert.Equal(1032 - 650 - 12, y);
+    }
 }
 
 public sealed class War3MemoryChatReaderTests

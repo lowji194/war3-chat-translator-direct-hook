@@ -30,6 +30,7 @@ public sealed class AppSettings
     public string ExcludedPlayerNames { get; set; } = "";
     public OverlayDisplayMode OverlayMode { get; set; } = OverlayDisplayMode.FrameAndText;
     public bool OverlayEnabled { get; set; } = true;
+    public bool IsPinnedToCorner { get; set; }
 }
 
 public static class SecureSettings

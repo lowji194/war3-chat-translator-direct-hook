@@ -1,6 +1,8 @@
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics;
 
 namespace War3ChatTranslator;
 
@@ -28,8 +30,26 @@ public sealed partial class MainWindow : Window
             };
         }
 
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(460, 650));
+        AppWindow.Resize(new SizeInt32(460, 650));
 
         RootFrame.Navigate(typeof(MainPage));
+    }
+
+    public void SetPinnedToCorner(bool pinned)
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.IsAlwaysOnTop = pinned;
+        }
+
+        if (pinned)
+        {
+            var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+            var work = display.WorkArea;
+            var size = AppWindow.Size;
+            var (x, y) = NativeMethods.CalculateBottomRightPinPosition(
+                work.X, work.Y, work.Width, work.Height, size.Width, size.Height);
+            AppWindow.Move(new PointInt32(x, y));
+        }
     }
 }

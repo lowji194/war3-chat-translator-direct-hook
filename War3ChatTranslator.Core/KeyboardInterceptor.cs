@@ -100,26 +100,31 @@ public sealed class KeyboardInterceptor : IDisposable
     {
         if (code >= 0)
         {
-            var data = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
-            var isInjected = (data.flags & NativeMethods.LLKHF_INJECTED) != 0;
-            var shiftDown = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0;
-
-            var suppress = ProcessKeyEvent(
-                (int)wParam,
-                (int)data.vkCode,
-                isInjected,
-                shiftDown,
-                NativeMethods.IsWarcraftForeground(),
-                out var invokeChat);
-
-            if (invokeChat)
+            var vkCode = Marshal.ReadInt32(lParam);
+            // Chỉ xử lý Enter / Esc; mọi phím chữ cái (và chuỗi phím IME tiếng Việt UniKey/EVKey) đi thẳng không trễ.
+            if (vkCode == NativeMethods.VK_RETURN || vkCode == NativeMethods.VK_ESCAPE)
             {
-                ChatRequested?.Invoke();
-            }
+                var data = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
+                var isInjected = (data.flags & NativeMethods.LLKHF_INJECTED) != 0;
+                var shiftDown = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0;
 
-            if (suppress)
-            {
-                return 1;
+                var suppress = ProcessKeyEvent(
+                    (int)wParam,
+                    vkCode,
+                    isInjected,
+                    shiftDown,
+                    NativeMethods.IsWarcraftForeground(),
+                    out var invokeChat);
+
+                if (invokeChat)
+                {
+                    ChatRequested?.Invoke();
+                }
+
+                if (suppress)
+                {
+                    return 1;
+                }
             }
         }
 

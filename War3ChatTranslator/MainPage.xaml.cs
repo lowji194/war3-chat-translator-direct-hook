@@ -71,6 +71,8 @@ public sealed partial class MainPage : Page
             OverlayModeQuickBox.SelectedIndex = modeIndex;
             OverlayModeSettingsBox.SelectedIndex = modeIndex;
             OverlayToggle.IsOn = _settings.OverlayEnabled;
+            PinButton.IsChecked = _settings.IsPinnedToCorner;
+            ApplyPinVisuals(_settings.IsPinnedToCorner);
 
             ApplyUiLanguage();
             UpdateTabStyles(isChatTab: true);
@@ -84,9 +86,13 @@ public sealed partial class MainPage : Page
         _keyboard.ChatRequested += OnChatRequested;
         _keyboard.Start();
 
-        if ((Application.Current as App)?.MainWindow is { } mainWindow)
+        if ((Application.Current as App)?.MainWindow is MainWindow mainWindow)
         {
             mainWindow.Closed += (_, _) => ShutdownAutomation();
+            if (_settings.IsPinnedToCorner)
+            {
+                mainWindow.SetPinnedToCorner(true);
+            }
         }
 
         _overlayTimer = DispatcherQueue.CreateTimer();
@@ -122,6 +128,34 @@ public sealed partial class MainPage : Page
     private async void DonateButton_Click(object sender, RoutedEventArgs e)
     {
         await Launcher.LaunchUriAsync(new Uri("https://theloi.io.vn/pay"));
+    }
+
+    private void PinButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi) return;
+        var pinned = PinButton.IsChecked == true;
+        ApplyPinVisuals(pinned);
+        if ((Application.Current as App)?.MainWindow is MainWindow mainWindow)
+        {
+            mainWindow.SetPinnedToCorner(pinned);
+        }
+        PersistSettingsFromUi();
+        SetStatus(
+            pinned
+                ? T("Đã ghim cửa sổ ở góc dưới phải.", "Pinned window to bottom-right corner.")
+                : T("Đã bỏ ghim cửa sổ.", "Unpinned window."),
+            StatusKind.Info);
+    }
+
+    private void ApplyPinVisuals(bool pinned)
+    {
+        PinIcon.Glyph = pinned ? "\uE840" : "\uE718";
+        PinButton.Background = new SolidColorBrush(pinned
+            ? Color.FromArgb(255, 76, 59, 22)
+            : Color.FromArgb(255, 43, 34, 16));
+        PinButton.BorderBrush = new SolidColorBrush(pinned
+            ? Color.FromArgb(255, 236, 203, 96)
+            : Color.FromArgb(255, 184, 144, 48));
     }
 
     private void ApplyUiLanguage()
@@ -194,6 +228,9 @@ public sealed partial class MainPage : Page
             ToolTipService.SetToolTip(DonateButton, T(
                 "Ủng hộ tác giả (https://theloi.io.vn/pay)",
                 "Support the author (https://theloi.io.vn/pay)"));
+            ToolTipService.SetToolTip(PinButton, T(
+                "Ghim cửa sổ ở góc dưới phải (Always on top)",
+                "Pin window to bottom-right corner (Always on top)"));
 
             OverlayCardHeader.Text = T("HIỂN THỊ OVERLAY TRONG GAME", "IN-GAME OVERLAY");
             OverlayModeSettingsBox.Header = T("Kiểu Overlay (click xuyên qua)", "Overlay mode (click-through)");
@@ -480,7 +517,8 @@ public sealed partial class MainPage : Page
                 : OutgoingLanguageBox.Text.Trim(),
             ExcludedPlayerNames = ExcludedPlayerBox.Text.Trim(),
             OverlayMode = OverlayModeQuickBox.SelectedIndex == 1 ? OverlayDisplayMode.TextOnly : OverlayDisplayMode.FrameAndText,
-            OverlayEnabled = OverlayToggle.IsOn
+            OverlayEnabled = OverlayToggle.IsOn,
+            IsPinnedToCorner = PinButton.IsChecked == true
         };
 
         lock (_settingsLock)
@@ -506,7 +544,8 @@ public sealed partial class MainPage : Page
                 OutgoingTargetLanguage = _settings.OutgoingTargetLanguage,
                 ExcludedPlayerNames = _settings.ExcludedPlayerNames,
                 OverlayMode = _settings.OverlayMode,
-                OverlayEnabled = _settings.OverlayEnabled
+                OverlayEnabled = _settings.OverlayEnabled,
+                IsPinnedToCorner = _settings.IsPinnedToCorner
             };
         }
     }
