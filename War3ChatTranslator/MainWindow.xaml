@@ -21,7 +21,7 @@
                   Title="WAR3 CHAT TRANSLATOR"
                   Subtitle="Direct Hook • Gemini ⇄ AI Custom">
             <TitleBar.IconSource>
-                <ImageIconSource ImageSource="Assets/AppIcon.ico" />
+                <ImageIconSource ImageSource="Assets/AppLogo.png" />
             </TitleBar.IconSource>
         </TitleBar>
 

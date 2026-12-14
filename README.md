@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="War3ChatTranslator/Assets/AppLogo.png" width="128" alt="War3 Chat Translator Logo" />
+</p>
+
 # War3 Chat Translator — Direct Hook
 
 Real-time bilingual chat translator and click-through in-game overlay for **Warcraft III (Classic & Reforged)**.  
