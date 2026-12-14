@@ -204,6 +204,50 @@ public sealed class GeminiServiceTests
         Assert.False(res.UsedFallback);
         Assert.Equal(["custom-ai.example.com"], calls);
     }
+
+    [Fact]
+    public void BuildCustomModelsUri_ResolvesExpectedModelsEndpoint()
+    {
+        Assert.Equal(
+            "https://api.openai.com/v1/models",
+            GeminiService.BuildCustomModelsUri("https://api.openai.com/v1/chat/completions")?.ToString());
+        Assert.Equal(
+            "http://localhost:11434/v1/models",
+            GeminiService.BuildCustomModelsUri("http://localhost:11434/v1")?.ToString());
+        Assert.Null(GeminiService.BuildCustomModelsUri("not-a-url"));
+    }
+
+    [Fact]
+    public async Task FetchModels_ParsesGeminiAndOpenAiResponses()
+    {
+        var handler = new StubHandler(req =>
+        {
+            if (req.RequestUri!.Host.Contains("googleapis.com", StringComparison.OrdinalIgnoreCase))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        """{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/embedding-001","supportedGenerationMethods":["embedContent"]}]}""",
+                        Encoding.UTF8,
+                        "application/json")
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"data":[{"id":"gpt-4o-mini"},{"id":"deepseek-chat"}]}""",
+                    Encoding.UTF8,
+                    "application/json")
+            };
+        });
+        var service = new GeminiService(new HttpClient(handler));
+
+        var geminiModels = await service.FetchGeminiModelsAsync("gemini-key-1234567890");
+        var customModels = await service.FetchCustomModelsAsync("https://custom-ai.example.com/v1/chat/completions", "sk-test");
+
+        Assert.Equal(["gemini-2.5-flash"], geminiModels);
+        Assert.Equal(["gpt-4o-mini", "deepseek-chat"], customModels);
+    }
 }
 
 public sealed class War3MemoryChatReaderTests

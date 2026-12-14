@@ -28,6 +28,183 @@ public sealed class GeminiService
         CancellationToken ct = default)
         => TranslateWithGeminiAsync(apiKey, model, text, targetLanguage, ct);
 
+    public async Task<IReadOnlyList<string>> FetchGeminiModelsAsync(string apiKey, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey)) return [];
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100");
+        request.Headers.Add("x-goog-api-key", apiKey.Trim());
+
+        using var response = await _http.SendAsync(request, ct);
+        var json = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(ParseApiError(json), null, response.StatusCode);
+        }
+
+        return ParseGeminiModels(json);
+    }
+
+    public async Task<IReadOnlyList<string>> FetchCustomModelsAsync(
+        string endpoint,
+        string apiKey,
+        CancellationToken ct = default)
+    {
+        var modelsUri = BuildCustomModelsUri(endpoint);
+        if (modelsUri is null) return [];
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, modelsUri);
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
+        }
+
+        using var response = await _http.SendAsync(request, ct);
+        var json = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(ParseApiError(json), null, response.StatusCode);
+        }
+
+        return ParseOpenAiModels(json);
+    }
+
+    public static Uri? BuildCustomModelsUri(string? endpoint)
+    {
+        if (string.IsNullOrWhiteSpace(endpoint)) return null;
+        if (!Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return null;
+        }
+
+        var path = uri.AbsolutePath.TrimEnd('/');
+        string modelsPath;
+        if (path.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+        {
+            modelsPath = path[..^"/chat/completions".Length] + "/models";
+        }
+        else if (path.EndsWith("/completions", StringComparison.OrdinalIgnoreCase))
+        {
+            modelsPath = path[..^"/completions".Length] + "/models";
+        }
+        else if (path.EndsWith("/responses", StringComparison.OrdinalIgnoreCase))
+        {
+            modelsPath = path[..^"/responses".Length] + "/models";
+        }
+        else if (path.EndsWith("/models", StringComparison.OrdinalIgnoreCase))
+        {
+            modelsPath = path;
+        }
+        else if (path.EndsWith("/v1", StringComparison.OrdinalIgnoreCase))
+        {
+            modelsPath = path + "/models";
+        }
+        else
+        {
+            modelsPath = (path.Length == 0 ? "" : path) + "/v1/models";
+        }
+
+        var builder = new UriBuilder(uri)
+        {
+            Path = modelsPath,
+            Query = ""
+        };
+        return builder.Uri;
+    }
+
+    public static IReadOnlyList<string> ParseGeminiModels(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (!document.RootElement.TryGetProperty("models", out var models) ||
+            models.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in models.EnumerateArray())
+        {
+            if (!item.TryGetProperty("name", out var nameProp)) continue;
+            var rawName = nameProp.GetString();
+            if (string.IsNullOrWhiteSpace(rawName)) continue;
+
+            if (item.TryGetProperty("supportedGenerationMethods", out var methods) &&
+                methods.ValueKind == JsonValueKind.Array)
+            {
+                var supportsGenerate = false;
+                foreach (var m in methods.EnumerateArray())
+                {
+                    if (string.Equals(m.GetString(), "generateContent", StringComparison.OrdinalIgnoreCase))
+                    {
+                        supportsGenerate = true;
+                        break;
+                    }
+                }
+                if (!supportsGenerate) continue;
+            }
+
+            var clean = rawName.StartsWith("models/", StringComparison.OrdinalIgnoreCase)
+                ? rawName["models/".Length..]
+                : rawName;
+
+            if (clean.Contains("gemini", StringComparison.OrdinalIgnoreCase) && seen.Add(clean))
+            {
+                result.Add(clean);
+            }
+        }
+
+        return result;
+    }
+
+    public static IReadOnlyList<string> ParseOpenAiModels(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        JsonElement listElement;
+
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            listElement = root;
+        }
+        else if (root.TryGetProperty("data", out var dataProp) && dataProp.ValueKind == JsonValueKind.Array)
+        {
+            listElement = dataProp;
+        }
+        else if (root.TryGetProperty("models", out var modelsProp) && modelsProp.ValueKind == JsonValueKind.Array)
+        {
+            listElement = modelsProp;
+        }
+        else
+        {
+            return [];
+        }
+
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in listElement.EnumerateArray())
+        {
+            string? id = item.ValueKind switch
+            {
+                JsonValueKind.String => item.GetString(),
+                JsonValueKind.Object when item.TryGetProperty("id", out var idProp) => idProp.GetString(),
+                JsonValueKind.Object when item.TryGetProperty("name", out var nameProp) => nameProp.GetString(),
+                _ => null
+            };
+            if (!string.IsNullOrWhiteSpace(id) && seen.Add(id.Trim()))
+            {
+                result.Add(id.Trim());
+            }
+        }
+
+        return result;
+    }
+
     public async Task<TranslationResult> TranslateWithRoutingAsync(
         AiProviderKind primaryProvider,
         bool autoFallback,

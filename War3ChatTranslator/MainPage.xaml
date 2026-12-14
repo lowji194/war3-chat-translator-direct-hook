@@ -193,21 +193,27 @@
                     <StackPanel Spacing="8">
                         <TextBlock x:Name="GeminiCardHeader" Text="CẤU HÌNH GEMINI" FontSize="11.5" FontWeight="Bold"
                                    Foreground="{StaticResource War3GoldBrush}" CharacterSpacing="60" />
-                        <PasswordBox x:Name="ApiKeyBox" Header="Gemini API key" PlaceholderText="Google AI Studio key" />
-                        <Grid ColumnSpacing="8">
+                        <TextBox x:Name="ApiKeyBox" Header="Gemini API key" PlaceholderText="Google AI Studio key"
+                                 LostFocus="GeminiConfig_LostFocus" />
+                        <Grid ColumnSpacing="6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <ComboBox x:Name="GeminiModelBox" Header="Model Gemini" HorizontalAlignment="Stretch"
-                                      SelectionChanged="SettingsCombo_SelectionChanged">
+                                      IsEditable="True" SelectionChanged="SettingsCombo_SelectionChanged"
+                                      LostFocus="SettingsInput_LostFocus">
                                 <x:String>gemini-3.5-flash-lite</x:String>
                                 <x:String>gemini-3.5-flash</x:String>
                                 <x:String>gemini-3-flash</x:String>
                                 <x:String>gemini-2.5-flash-lite</x:String>
                                 <x:String>gemini-2.5-flash</x:String>
                             </ComboBox>
-                            <Button x:Name="SaveGeminiButton" Grid.Column="1" VerticalAlignment="Bottom"
+                            <Button x:Name="RefreshGeminiModelsButton" Grid.Column="1" VerticalAlignment="Bottom"
+                                    Content="↻" Width="36" Style="{StaticResource War3GoldButtonStyle}"
+                                    Click="RefreshGeminiModels_Click" ToolTipService.ToolTip="Tải lại danh sách model" />
+                            <Button x:Name="SaveGeminiButton" Grid.Column="2" VerticalAlignment="Bottom"
                                     Content="Lưu &amp; Test" Style="{StaticResource War3GoldButtonStyle}"
                                     Click="SaveGemini_Click" />
                         </Grid>
@@ -224,18 +230,24 @@
                                    Text="Chuẩn OpenAI /v1/chat/completions (VD: OpenAI, OpenRouter, Ollama…)" />
                         <TextBox x:Name="CustomEndpointBox" Header="Endpoint URL"
                                  PlaceholderText="https://api.openai.com/v1/chat/completions"
-                                 LostFocus="SettingsInput_LostFocus" />
-                        <PasswordBox x:Name="CustomKeyBox" Header="API Key (Bearer token, để trống nếu không cần)"
-                                     PlaceholderText="sk-..." />
-                        <Grid ColumnSpacing="8">
+                                 LostFocus="CustomConfig_LostFocus" />
+                        <TextBox x:Name="CustomKeyBox" Header="API Key (Bearer token, để trống nếu không cần)"
+                                 PlaceholderText="sk-..." LostFocus="CustomConfig_LostFocus" />
+                        <Grid ColumnSpacing="6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="CustomModelBox" Header="Model AI Custom"
-                                     PlaceholderText="VD: gpt-4o-mini, deepseek-chat"
-                                     Text="gpt-4o-mini" LostFocus="SettingsInput_LostFocus" />
-                            <Button x:Name="SaveCustomButton" Grid.Column="1" VerticalAlignment="Bottom"
+                            <ComboBox x:Name="CustomModelBox" Header="Model AI Custom" HorizontalAlignment="Stretch"
+                                      IsEditable="True" SelectionChanged="SettingsCombo_SelectionChanged"
+                                      LostFocus="SettingsInput_LostFocus">
+                                <x:String>gpt-4o-mini</x:String>
+                            </ComboBox>
+                            <Button x:Name="RefreshCustomModelsButton" Grid.Column="1" VerticalAlignment="Bottom"
+                                    Content="↻" Width="36" Style="{StaticResource War3GoldButtonStyle}"
+                                    Click="RefreshCustomModels_Click" ToolTipService.ToolTip="Tải lại danh sách model" />
+                            <Button x:Name="SaveCustomButton" Grid.Column="2" VerticalAlignment="Bottom"
                                     Content="Lưu &amp; Test" Style="{StaticResource War3GoldButtonStyle}"
                                     Click="SaveCustom_Click" />
                         </Grid>

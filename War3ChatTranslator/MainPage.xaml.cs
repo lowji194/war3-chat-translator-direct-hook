@@ -46,12 +46,15 @@ public sealed partial class MainPage : Page
             _customKey = SecureSettings.LoadCustomApiKey();
             _isEnglish = string.Equals(_settings.UiLanguage, "en", StringComparison.OrdinalIgnoreCase);
 
-            ApiKeyBox.Password = _geminiKey;
-            CustomKeyBox.Password = _customKey;
+            ApiKeyBox.Text = _geminiKey;
+            CustomKeyBox.Text = _customKey;
             CustomEndpointBox.Text = _settings.CustomEndpoint ?? "";
-            CustomModelBox.Text = string.IsNullOrWhiteSpace(_settings.CustomModel)
+
+            var customModel = string.IsNullOrWhiteSpace(_settings.CustomModel)
                 ? "gpt-4o-mini"
                 : _settings.CustomModel;
+            SetComboModelText(CustomModelBox, customModel);
+
             IncomingLanguageBox.Text = string.IsNullOrWhiteSpace(_settings.IncomingTargetLanguage)
                 ? "Vietnamese"
                 : _settings.IncomingTargetLanguage;
@@ -61,7 +64,7 @@ public sealed partial class MainPage : Page
 
             PrimaryProviderBox.SelectedIndex = _settings.PrimaryProvider == AiProviderKind.Custom ? 1 : 0;
             FallbackToggle.IsOn = _settings.AutoFallback;
-            SelectComboItem(GeminiModelBox, _settings.GeminiModel);
+            SetComboModelText(GeminiModelBox, _settings.GeminiModel);
 
             var modeIndex = _settings.OverlayMode == OverlayDisplayMode.TextOnly ? 1 : 0;
             OverlayModeQuickBox.SelectedIndex = modeIndex;
@@ -101,6 +104,8 @@ public sealed partial class MainPage : Page
         {
             SetStatus(T("Nhập API key ở tab Cài đặt AI để bắt đầu.", "Enter an API key in AI Settings to start."), StatusKind.Info);
         }
+
+        _ = AutoLoadAllModelsAsync();
     }
 
     private string T(string vi, string en) => _isEnglish ? en : vi;
@@ -169,8 +174,11 @@ public sealed partial class MainPage : Page
             CustomEndpointBox.Header = "Endpoint URL";
             CustomKeyBox.Header = T("API Key (Bearer token, để trống nếu không cần)", "API Key (Bearer token, optional)");
             CustomModelBox.Header = T("Model AI Custom", "AI Custom Model");
-            CustomModelBox.PlaceholderText = T("VD: gpt-4o-mini, deepseek-chat", "e.g. gpt-4o-mini, deepseek-chat");
             SaveCustomButton.Content = T("Lưu & Test", "Save & Test");
+
+            var refreshTip = T("Tải lại danh sách model", "Reload models");
+            ToolTipService.SetToolTip(RefreshGeminiModelsButton, refreshTip);
+            ToolTipService.SetToolTip(RefreshCustomModelsButton, refreshTip);
 
             OverlayCardHeader.Text = T("HIỂN THỊ OVERLAY TRONG GAME", "IN-GAME OVERLAY");
             OverlayModeSettingsBox.Header = T("Kiểu Overlay (click xuyên qua)", "Overlay mode (click-through)");
@@ -181,6 +189,126 @@ public sealed partial class MainPage : Page
         {
             _loadingUi = false;
         }
+    }
+
+    private async Task AutoLoadAllModelsAsync()
+    {
+        if (_geminiKey.Length >= 16)
+        {
+            await LoadGeminiModelsAsync(_geminiKey, silent: true);
+        }
+        if (!string.IsNullOrWhiteSpace(_settings.CustomEndpoint))
+        {
+            await LoadCustomModelsAsync(_settings.CustomEndpoint, _customKey, silent: true);
+        }
+    }
+
+    private async Task LoadGeminiModelsAsync(string apiKey, bool silent)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey) || apiKey.Trim().Length < 16) return;
+        RefreshGeminiModelsButton.IsEnabled = false;
+        try
+        {
+            var models = await _ai.FetchGeminiModelsAsync(apiKey);
+            if (models.Count > 0)
+            {
+                var current = GetComboModelText(GeminiModelBox, "gemini-3.5-flash-lite");
+                PopulateModelComboBox(GeminiModelBox, models, current);
+                if (!silent)
+                {
+                    SetStatus(T($"Đã tải {models.Count} model Gemini.", $"Loaded {models.Count} Gemini models."), StatusKind.Success);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!silent)
+            {
+                SetStatus(T($"Không tải được model Gemini: {FriendlyError(ex)}", $"Failed to load Gemini models: {FriendlyError(ex)}"), StatusKind.Warning);
+            }
+        }
+        finally
+        {
+            RefreshGeminiModelsButton.IsEnabled = true;
+        }
+    }
+
+    private async Task LoadCustomModelsAsync(string endpoint, string apiKey, bool silent)
+    {
+        if (GeminiService.BuildCustomModelsUri(endpoint) is null) return;
+        RefreshCustomModelsButton.IsEnabled = false;
+        try
+        {
+            var models = await _ai.FetchCustomModelsAsync(endpoint, apiKey);
+            if (models.Count > 0)
+            {
+                var current = GetComboModelText(CustomModelBox, "gpt-4o-mini");
+                PopulateModelComboBox(CustomModelBox, models, current);
+                if (!silent)
+                {
+                    SetStatus(T($"Đã tải {models.Count} model AI Custom.", $"Loaded {models.Count} AI Custom models."), StatusKind.Success);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!silent)
+            {
+                SetStatus(T($"Không tải được model AI Custom: {FriendlyError(ex)}", $"Failed to load AI Custom models: {FriendlyError(ex)}"), StatusKind.Warning);
+            }
+        }
+        finally
+        {
+            RefreshCustomModelsButton.IsEnabled = true;
+        }
+    }
+
+    private void PopulateModelComboBox(ComboBox box, IReadOnlyList<string> models, string currentModel)
+    {
+        _loadingUi = true;
+        try
+        {
+            box.Items.Clear();
+            foreach (var model in models)
+            {
+                box.Items.Add(model);
+            }
+
+            if (!string.IsNullOrWhiteSpace(currentModel))
+            {
+                var matchIndex = -1;
+                for (var i = 0; i < box.Items.Count; i++)
+                {
+                    if (string.Equals(box.Items[i]?.ToString(), currentModel, StringComparison.OrdinalIgnoreCase))
+                    {
+                        matchIndex = i;
+                        break;
+                    }
+                }
+
+                if (matchIndex >= 0)
+                {
+                    box.SelectedIndex = matchIndex;
+                    box.Text = box.Items[matchIndex]?.ToString() ?? currentModel;
+                }
+                else
+                {
+                    box.Items.Insert(0, currentModel);
+                    box.SelectedIndex = 0;
+                    box.Text = currentModel;
+                }
+            }
+            else if (box.Items.Count > 0)
+            {
+                box.SelectedIndex = 0;
+                box.Text = box.Items[0]?.ToString() ?? "";
+            }
+        }
+        finally
+        {
+            _loadingUi = false;
+        }
+        PersistSettingsFromUi();
     }
 
     private void ChatTab_Click(object sender, RoutedEventArgs e)
@@ -237,6 +365,57 @@ public sealed partial class MainPage : Page
         UpdateOutgoingPlaceholder();
     }
 
+    private async void GeminiConfig_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi) return;
+        var key = ApiKeyBox.Text.Trim();
+        if (key.Length >= 16 && !string.Equals(key, _geminiKey, StringComparison.Ordinal))
+        {
+            _geminiKey = key;
+            SecureSettings.SaveApiKey(key);
+            await LoadGeminiModelsAsync(key, silent: true);
+        }
+    }
+
+    private async void CustomConfig_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi) return;
+        PersistSettingsFromUi();
+        var endpoint = CustomEndpointBox.Text.Trim();
+        var key = CustomKeyBox.Text.Trim();
+        if (!string.Equals(key, _customKey, StringComparison.Ordinal))
+        {
+            _customKey = key;
+            SecureSettings.SaveCustomApiKey(key);
+        }
+        if (GeminiService.BuildCustomModelsUri(endpoint) is not null)
+        {
+            await LoadCustomModelsAsync(endpoint, key, silent: true);
+        }
+    }
+
+    private async void RefreshGeminiModels_Click(object sender, RoutedEventArgs e)
+    {
+        var key = ApiKeyBox.Text.Trim();
+        if (key.Length < 16)
+        {
+            SetStatus(T("Nhập Gemini API key hợp lệ để tải model.", "Enter a valid Gemini API key first."), StatusKind.Warning);
+            return;
+        }
+        await LoadGeminiModelsAsync(key, silent: false);
+    }
+
+    private async void RefreshCustomModels_Click(object sender, RoutedEventArgs e)
+    {
+        var endpoint = CustomEndpointBox.Text.Trim();
+        if (GeminiService.BuildCustomModelsUri(endpoint) is null)
+        {
+            SetStatus(T("Nhập Endpoint URL hợp lệ để tải model.", "Enter a valid Endpoint URL first."), StatusKind.Warning);
+            return;
+        }
+        await LoadCustomModelsAsync(endpoint, CustomKeyBox.Text.Trim(), silent: false);
+    }
+
     private void OverlayModeQuickBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingUi) return;
@@ -274,11 +453,9 @@ public sealed partial class MainPage : Page
             UiLanguage = _isEnglish ? "en" : "vi",
             PrimaryProvider = PrimaryProviderBox.SelectedIndex == 1 ? AiProviderKind.Custom : AiProviderKind.Gemini,
             AutoFallback = FallbackToggle.IsOn,
-            GeminiModel = GeminiModelBox.SelectedItem?.ToString() ?? "gemini-3.5-flash-lite",
+            GeminiModel = GetComboModelText(GeminiModelBox, "gemini-3.5-flash-lite"),
             CustomEndpoint = CustomEndpointBox.Text.Trim(),
-            CustomModel = string.IsNullOrWhiteSpace(CustomModelBox.Text)
-                ? "gpt-4o-mini"
-                : CustomModelBox.Text.Trim(),
+            CustomModel = GetComboModelText(CustomModelBox, "gpt-4o-mini"),
             IncomingTargetLanguage = string.IsNullOrWhiteSpace(IncomingLanguageBox.Text)
                 ? "Vietnamese"
                 : IncomingLanguageBox.Text.Trim(),
@@ -342,8 +519,8 @@ public sealed partial class MainPage : Page
         }
 
         PersistSettingsFromUi();
-        _geminiKey = ApiKeyBox.Password.Trim();
-        _customKey = CustomKeyBox.Password.Trim();
+        _geminiKey = ApiKeyBox.Text.Trim();
+        _customKey = CustomKeyBox.Text.Trim();
         var cfg = GetSettingsSnapshot();
 
         SetBusy(true, T("Đang test dịch…", "Testing translation…"));
@@ -366,7 +543,7 @@ public sealed partial class MainPage : Page
             sw.Stop();
 
             var provider = res.UsedProvider == AiProviderKind.Gemini ? "Gemini" : "AI Custom";
-            var fb = res.UsedFallback ? T(" • Fallback", " • Fallback") : "";
+            var fb = res.UsedFallback ? " • Fallback" : "";
             TestResultText.Foreground = new SolidColorBrush(Color.FromArgb(255, 63, 185, 80));
             TestResultText.Text = $"{res.Text}  ({sw.ElapsedMilliseconds} ms • {provider}{fb})";
             SetStatus(T("Test dịch thành công.", "Translation test passed."), res.UsedFallback ? StatusKind.Warning : StatusKind.Success);
@@ -386,7 +563,7 @@ public sealed partial class MainPage : Page
 
     private async void SaveGemini_Click(object sender, RoutedEventArgs e)
     {
-        var key = ApiKeyBox.Password.Trim();
+        var key = ApiKeyBox.Text.Trim();
         if (key.Length < 16)
         {
             SetStatus(T("API key Gemini chưa hợp lệ.", "Invalid Gemini API key."), StatusKind.Error);
@@ -401,6 +578,7 @@ public sealed partial class MainPage : Page
             await _ai.TranslateWithGeminiAsync(key, cfg.GeminiModel, "hello", cfg.IncomingTargetLanguage);
             SecureSettings.SaveApiKey(key);
             _geminiKey = key;
+            await LoadGeminiModelsAsync(key, silent: true);
             SetStatus(T("Gemini đã kết nối và lưu mã hóa.", "Gemini connected & encrypted."), StatusKind.Success);
         }
         catch (Exception ex)
@@ -417,13 +595,14 @@ public sealed partial class MainPage : Page
     {
         PersistSettingsFromUi();
         var cfg = GetSettingsSnapshot();
-        var key = CustomKeyBox.Password.Trim();
+        var key = CustomKeyBox.Text.Trim();
         SetBusy(true, T("Đang kiểm tra kết nối AI Custom…", "Testing AI Custom connection…"));
         try
         {
             await _ai.TranslateWithCustomAiAsync(key, cfg.CustomEndpoint, cfg.CustomModel, "hello", cfg.IncomingTargetLanguage);
             SecureSettings.SaveCustomApiKey(key);
             _customKey = key;
+            await LoadCustomModelsAsync(cfg.CustomEndpoint, key, silent: true);
             SetStatus(T("AI Custom đã kết nối và lưu cấu hình.", "AI Custom connected & saved."), StatusKind.Success);
         }
         catch (Exception ex)
@@ -664,15 +843,30 @@ public sealed partial class MainPage : Page
         };
     }
 
-    private static void SelectComboItem(ComboBox box, string value)
+    private static string GetComboModelText(ComboBox box, string fallback)
     {
+        if (!string.IsNullOrWhiteSpace(box.Text)) return box.Text.Trim();
+        if (box.SelectedItem?.ToString() is { Length: > 0 } sel) return sel.Trim();
+        return fallback;
+    }
+
+    private static void SetComboModelText(ComboBox box, string value)
+    {
+        var target = string.IsNullOrWhiteSpace(value) ? "" : value.Trim();
         for (var i = 0; i < box.Items.Count; i++)
         {
-            if (string.Equals(box.Items[i]?.ToString(), value, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(box.Items[i]?.ToString(), target, StringComparison.OrdinalIgnoreCase))
             {
                 box.SelectedIndex = i;
+                box.Text = box.Items[i]?.ToString() ?? target;
                 return;
             }
+        }
+        if (target.Length > 0)
+        {
+            box.Items.Insert(0, target);
+            box.SelectedIndex = 0;
+            box.Text = target;
         }
     }
 

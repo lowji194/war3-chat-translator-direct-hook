@@ -15,7 +15,7 @@ Công cụ dịch chat theo thời gian thực kèm overlay click-through trong 
 - **Click-Through In-Game Overlay:** Per-pixel alpha layered HUD (`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`) that never steals focus or blocks mouse clicks, with two modes:
   - **Boxed overlay:** Warcraft-inspired dark frame with gold border.
   - **Text only:** Fully transparent background with outlined colored text.
-- **Dual AI & 2-Way Auto Fallback:** Supports **Google Gemini** and **AI Custom** (any OpenAI-compatible `/v1/chat/completions` endpoint such as OpenAI, OpenRouter, or local Ollama). Automatically falls back `Gemini ⇄ AI Custom` if the primary provider fails.
+- **Dual AI & 2-Way Auto Fallback:** Supports **Google Gemini** and **AI Custom** (any OpenAI-compatible `/v1/chat/completions` endpoint such as OpenAI, OpenRouter, or local Ollama), with automatic model discovery and `Gemini ⇄ AI Custom` fallback.
 - **Custom Target Languages & UI Switch (`VI / EN`):** Freely enter target languages for incoming and outgoing chat, test translations with a built-in **Test Translate** button, and switch UI language between Vietnamese and English.
 - **In-Game Hotkeys:**
   - `Enter`: Open the translator input box, translate, and send into game.
@@ -40,7 +40,7 @@ Công cụ dịch chat theo thời gian thực kèm overlay click-through trong 
 - **Overlay trong game (chuột click xuyên qua):** HUD per-pixel alpha (`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`) không cướp focus hay cản chuột, hỗ trợ 2 chế độ:
   - **Cả khung:** Khung tối phong cách Warcraft viền vàng đồng.
   - **Chỉ text:** Nền trong suốt hoàn toàn, chỉ hiển thị chữ viền bóng tối nổi trên game.
-- **2 nguồn AI & Fallback tự động 2 chiều:** Hỗ trợ **Gemini** và **AI Custom** (mọi API chuẩn OpenAI `/v1/chat/completions` như OpenAI, OpenRouter, Ollama…). Tự động chuyển `Gemini ⇄ AI Custom` khi nguồn chính gặp lỗi.
+- **2 nguồn AI & Fallback tự động 2 chiều:** Hỗ trợ **Gemini** và **AI Custom** (mọi API chuẩn OpenAI `/v1/chat/completions` như OpenAI, OpenRouter, Ollama…), tự động tải danh sách model và tự chuyển `Gemini ⇄ AI Custom` khi nguồn chính lỗi.
 - **Tùy chọn ngôn ngữ dịch & giao diện `VI / EN`:** Nhập tự do ngôn ngữ đích cho chat đến và chat gửi đi, có nút **Test dịch** kiểm tra trực tiếp trong phần cài đặt, chuyển đổi nhanh giao diện Việt / Anh.
 - **Phím tắt trong trận:**
   - `Enter`: Mở ô nhập của tool để dịch và gửi vào game.
