@@ -33,6 +33,8 @@ public static class NativeMethods
     internal const uint KEYEVENTF_UNICODE = 0x0004;
     internal const uint KEYEVENTF_SCANCODE = 0x0008;
     internal const uint INPUT_KEYBOARD = 1;
+    private const uint CF_UNICODETEXT = 13;
+    private const uint GMEM_MOVEABLE = 0x0002;
 
     internal delegate nint KeyboardProc(int code, nint wParam, nint lParam);
 
@@ -102,6 +104,15 @@ public static class NativeMethods
     [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
     [DllImport("kernel32.dll")] internal static extern uint GetCurrentThreadId();
     [DllImport("kernel32.dll")] internal static extern nint GetModuleHandle(string? moduleName);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool OpenClipboard(nint hWndNewOwner);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool CloseClipboard();
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool EmptyClipboard();
+    [DllImport("user32.dll", SetLastError = true)] private static extern nint GetClipboardData(uint uFormat);
+    [DllImport("user32.dll", SetLastError = true)] private static extern nint SetClipboardData(uint uFormat, nint hMem);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern nint GlobalAlloc(uint uFlags, nuint dwBytes);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern nint GlobalLock(nint hMem);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GlobalUnlock(nint hMem);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern nint GlobalFree(nint hMem);
 
     public static nint FindWarcraftWindow()
     {
@@ -221,7 +232,8 @@ public static class NativeMethods
 
     public static async Task SendWarcraftChatAsync(string message, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(message)) return;
+        var cleanMessage = NormalizeChatForPaste(message);
+        if (cleanMessage.Length == 0) return;
 
         var hwnd = FindWarcraftWindow();
         if (hwnd == nint.Zero)
@@ -237,80 +249,215 @@ public static class NativeMethods
 
         GetWindowThreadProcessId(hwnd, out var processId);
         var shellType = Type.GetTypeFromProgID("WScript.Shell");
-        if (shellType is not null)
+        var shell = shellType is not null ? Activator.CreateInstance(shellType) : null;
+
+        try
         {
-            var shell = Activator.CreateInstance(shellType);
-            if (shell is not null)
+            if (shellType is not null && shell is not null)
+            {
+                var activated = shellType.InvokeMember(
+                    "AppActivate",
+                    BindingFlags.InvokeMethod,
+                    null,
+                    shell,
+                    [(int)processId]);
+
+                if (activated is bool ok && !ok)
+                {
+                    ActivateWindow(hwnd);
+                }
+
+                var focused = false;
+                for (var i = 0; i < 20; i++)
+                {
+                    if (GetForegroundWindow() == hwnd)
+                    {
+                        focused = true;
+                        break;
+                    }
+                    await Task.Delay(20, ct);
+                }
+
+                if (!focused)
+                {
+                    ActivateWindow(hwnd);
+                    await Task.Delay(200, ct);
+                }
+            }
+            else
+            {
+                ActivateWindow(hwnd);
+                await Task.Delay(250, ct);
+            }
+
+            if (GetForegroundWindow() != hwnd)
+            {
+                throw new InvalidOperationException("Không chuyển được focus về Warcraft III.");
+            }
+
+            ReleaseStuckModifiers();
+            await Task.Delay(90, ct);
+
+            var hasPrevText = TryGetClipboardText(out var previousClipboardText);
+            var pastedViaClipboard = await TrySetClipboardTextAsync(cleanMessage, ct);
+
+            if (shellType is not null && shell is not null)
+            {
+                SendShellKeys(shellType, shell, "{ENTER}");
+                await Task.Delay(220, ct);
+
+                if (pastedViaClipboard)
+                {
+                    SendShellKeys(shellType, shell, "^v");
+                    await Task.Delay(110, ct);
+                }
+                else
+                {
+                    SendShellKeys(shellType, shell, EscapeSendKeys(cleanMessage));
+                    await Task.Delay(180, ct);
+                }
+
+                SendShellKeys(shellType, shell, "{ENTER}");
+            }
+            else
+            {
+                SendScanKey(VK_RETURN);
+                await Task.Delay(220, ct);
+
+                if (pastedViaClipboard)
+                {
+                    SendCtrlV();
+                    await Task.Delay(110, ct);
+                }
+                else
+                {
+                    await SendTextFastAsync(cleanMessage, ct);
+                    await Task.Delay(160, ct);
+                }
+
+                SendScanKey(VK_RETURN);
+            }
+
+            if (pastedViaClipboard && hasPrevText && previousClipboardText is not null)
+            {
+                await Task.Delay(140, ct);
+                await TrySetClipboardTextAsync(previousClipboardText, ct);
+            }
+        }
+        finally
+        {
+            if (shell is not null && Marshal.IsComObject(shell))
+            {
+                Marshal.FinalReleaseComObject(shell);
+            }
+        }
+    }
+
+    internal static string NormalizeChatForPaste(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        return string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
+
+    private static void SendCtrlV()
+    {
+        const ushort vkV = 0x56;
+        var ctrlSc = (ushort)MapVirtualKey(VK_CONTROL, 0);
+        var vSc = (ushort)MapVirtualKey(vkV, 0);
+        SendInput(4,
+        [
+            new INPUT { type = INPUT_KEYBOARD, keyboard = new KEYBDINPUT { virtualKey = VK_CONTROL, scanCode = ctrlSc, flags = KEYEVENTF_SCANCODE } },
+            new INPUT { type = INPUT_KEYBOARD, keyboard = new KEYBDINPUT { virtualKey = vkV, scanCode = vSc, flags = KEYEVENTF_SCANCODE } },
+            new INPUT { type = INPUT_KEYBOARD, keyboard = new KEYBDINPUT { virtualKey = vkV, scanCode = vSc, flags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP } },
+            new INPUT { type = INPUT_KEYBOARD, keyboard = new KEYBDINPUT { virtualKey = VK_CONTROL, scanCode = ctrlSc, flags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP } }
+        ], Marshal.SizeOf<INPUT>());
+    }
+
+    private static bool TryGetClipboardText(out string? text)
+    {
+        text = null;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            if (OpenClipboard(nint.Zero))
             {
                 try
                 {
-                    var activated = shellType.InvokeMember(
-                        "AppActivate",
-                        BindingFlags.InvokeMethod,
-                        null,
-                        shell,
-                        [(int)processId]);
-
-                    if (activated is bool ok && !ok)
+                    var handle = GetClipboardData(CF_UNICODETEXT);
+                    if (handle == nint.Zero) return false;
+                    var ptr = GlobalLock(handle);
+                    if (ptr == nint.Zero) return false;
+                    try
                     {
-                        ActivateWindow(hwnd);
+                        text = Marshal.PtrToStringUni(ptr);
+                        return text is not null;
                     }
-
-                    var focused = false;
-                    for (var i = 0; i < 20; i++)
+                    finally
                     {
-                        if (GetForegroundWindow() == hwnd)
-                        {
-                            focused = true;
-                            break;
-                        }
-                        await Task.Delay(20, ct);
+                        GlobalUnlock(handle);
                     }
-
-                    if (!focused)
-                    {
-                        ActivateWindow(hwnd);
-                        await Task.Delay(200, ct);
-                    }
-
-                    if (GetForegroundWindow() != hwnd)
-                    {
-                        throw new InvalidOperationException("Không chuyển được focus về Warcraft III.");
-                    }
-
-                    ReleaseStuckModifiers();
-                    await Task.Delay(120, ct);
-                    SendShellKeys(shellType, shell, "{ENTER}");
-                    await Task.Delay(260, ct);
-                    SendShellKeys(shellType, shell, EscapeSendKeys(message));
-                    await Task.Delay(200, ct);
-                    SendShellKeys(shellType, shell, "{ENTER}");
-                    return;
                 }
                 finally
                 {
-                    if (Marshal.IsComObject(shell))
-                    {
-                        Marshal.FinalReleaseComObject(shell);
-                    }
+                    CloseClipboard();
                 }
             }
+            Thread.Sleep(10);
         }
+        return false;
+    }
 
-        // Fallback dùng SendInput nếu WScript.Shell không khả dụng.
-        ActivateWindow(hwnd);
-        await Task.Delay(250, ct);
-        if (GetForegroundWindow() != hwnd)
+    private static async Task<bool> TrySetClipboardTextAsync(string text, CancellationToken ct)
+    {
+        var bytes = Encoding.Unicode.GetBytes(text + "\0");
+        for (var attempt = 0; attempt < 5; attempt++)
         {
-            throw new InvalidOperationException("Không chuyển được focus về Warcraft III.");
-        }
+            if (OpenClipboard(nint.Zero))
+            {
+                nint hGlobal = nint.Zero;
+                try
+                {
+                    if (!EmptyClipboard()) continue;
 
-        ReleaseStuckModifiers();
-        SendScanKey(VK_RETURN);
-        await Task.Delay(220, ct);
-        await SendTextFastAsync(message, ct);
-        await Task.Delay(160, ct);
-        SendScanKey(VK_RETURN);
+                    hGlobal = GlobalAlloc(GMEM_MOVEABLE, (nuint)bytes.Length);
+                    if (hGlobal == nint.Zero) continue;
+
+                    var ptr = GlobalLock(hGlobal);
+                    if (ptr == nint.Zero)
+                    {
+                        GlobalFree(hGlobal);
+                        hGlobal = nint.Zero;
+                        continue;
+                    }
+
+                    try
+                    {
+                        Marshal.Copy(bytes, 0, ptr, bytes.Length);
+                    }
+                    finally
+                    {
+                        GlobalUnlock(hGlobal);
+                    }
+
+                    if (SetClipboardData(CF_UNICODETEXT, hGlobal) == nint.Zero)
+                    {
+                        GlobalFree(hGlobal);
+                        hGlobal = nint.Zero;
+                        continue;
+                    }
+
+                    // Sau khi SetClipboardData thành công, hệ thống sở hữu hGlobal.
+                    hGlobal = nint.Zero;
+                    return true;
+                }
+                finally
+                {
+                    if (hGlobal != nint.Zero) GlobalFree(hGlobal);
+                    CloseClipboard();
+                }
+            }
+            await Task.Delay(12, ct);
+        }
+        return false;
     }
 
     private static void SendShellKeys(Type shellType, object shell, string keys)

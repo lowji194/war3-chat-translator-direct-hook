@@ -267,6 +267,13 @@ public sealed class GeminiServiceTests
         Assert.Equal("gg {+} push {(}mid{)}{!}{^}{%}{~}{[}{]}{{}{}}",
             NativeMethods.EscapeSendKeys("gg + push (mid)\r\n!^%~[]{}"));
     }
+
+    [Fact]
+    public void NormalizeChatForPaste_FlattensNewlinesAndTrims()
+    {
+        Assert.Equal("push mid now", NativeMethods.NormalizeChatForPaste("  push\r\nmid\nnow  "));
+        Assert.Equal("", NativeMethods.NormalizeChatForPaste("   \r\n  "));
+    }
 }
 
 public sealed class War3MemoryChatReaderTests
