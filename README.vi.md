@@ -12,6 +12,16 @@
   <a href="README.md">English</a> &nbsp;|&nbsp; <strong>Tiếng Việt</strong>
 </p>
 
+<p align="center">
+  <a href="https://github.com/lowji194/war3-chat-translator-direct-hook/releases/latest">
+    <img src="https://img.shields.io/github/v/release/lowji194/war3-chat-translator-direct-hook?label=Release&color=c89b3c&style=for-the-badge" alt="Phiên bản mới nhất" />
+  </a>
+  <a href="https://github.com/lowji194/war3-chat-translator-direct-hook/releases/download/v1.0.0/War3ChatTranslator-DirectHook-v1.0.0-win-x64.zip">
+    <img src="https://img.shields.io/badge/T%E1%BA%A3i%20b%E1%BA%A3n%20ch%E1%BA%A1y-v1.0.0%20Portable%20(win--x64)-2ea44f?style=for-the-badge" alt="Tải v1.0.0 Portable" />
+  </a>
+  <img src="https://img.shields.io/badge/N%E1%BB%81n%20t%E1%BA%A3ng-Windows%20x64%20%7C%20.NET%208-0078d4?style=for-the-badge" alt="Windows x64 .NET 8" />
+</p>
+
 ---
 
 ## Tổng quan
@@ -36,9 +46,14 @@
 | `Shift + Enter` | Bỏ qua tool, mở khung chat gốc của Warcraft III |
 | `Esc` *(tại ô nhập của tool)* | Xóa ô nhập và trả focus về Warcraft III |
 
+## Tải bản phát hành
+
+- **Trang Release mới nhất:** [GitHub Releases (Latest)](https://github.com/lowji194/war3-chat-translator-direct-hook/releases/latest) *(xem mọi phiên bản: [Releases](https://github.com/lowji194/war3-chat-translator-direct-hook/releases))*
+- **Tải trực tiếp (`v1.0.0` Portable `win-x64`):** [War3ChatTranslator-DirectHook-v1.0.0-win-x64.zip](https://github.com/lowji194/war3-chat-translator-direct-hook/releases/download/v1.0.0/War3ChatTranslator-DirectHook-v1.0.0-win-x64.zip)
+
 ## Hướng dẫn nhanh
 
-1. Tải bản chạy portable mới nhất tại [Releases](https://github.com/lowji194/war3-chat-translator-direct-hook/releases), giải nén và mở `War3ChatTranslator.exe` *(khuyến nghị đặt game ở chế độ **Windowed (Fullscreen) / Borderless** để hiện Overlay)*.
+1. Tải gói portable từ [Release mới nhất](https://github.com/lowji194/war3-chat-translator-direct-hook/releases/latest) ([tải trực tiếp `v1.0.0` `.zip`](https://github.com/lowji194/war3-chat-translator-direct-hook/releases/download/v1.0.0/War3ChatTranslator-DirectHook-v1.0.0-win-x64.zip)), giải nén và mở `War3ChatTranslator.exe` *(khuyến nghị đặt game ở chế độ **Windowed (Fullscreen) / Borderless** để hiện Overlay)*.
 2. Mở tab **Cài đặt AI**, thiết lập ngôn ngữ dịch đến/đi, tên tài khoản loại trừ, và cấu hình **Gemini** và/hoặc **AI Custom** (Endpoint `/v1/chat/completions`, API Key nếu cần, Model).
 3. Nhấn **Test dịch** để kiểm tra kết nối và fallback, sau đó bật **Theo dõi** ở tab **Dịch Chat**.
 

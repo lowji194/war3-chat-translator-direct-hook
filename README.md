@@ -12,6 +12,16 @@
   <strong>English</strong> &nbsp;|&nbsp; <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/lowji194/war3-chat-translator-direct-hook/releases/latest">
+    <img src="https://img.shields.io/github/v/release/lowji194/war3-chat-translator-direct-hook?label=Release&color=c89b3c&style=for-the-badge" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/lowji194/war3-chat-translator-direct-hook/releases/download/v1.0.0/War3ChatTranslator-DirectHook-v1.0.0-win-x64.zip">
+    <img src="https://img.shields.io/badge/Download-v1.0.0%20Portable%20(win--x64)-2ea44f?style=for-the-badge" alt="Download v1.0.0 Portable" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20.NET%208-0078d4?style=for-the-badge" alt="Windows x64 .NET 8" />
+</p>
+
 ---
 
 ## Overview
@@ -36,9 +46,14 @@
 | `Shift + Enter` | Bypass the translator and open native Warcraft III chat |
 | `Esc` *(in translator input)* | Clear input and return focus to Warcraft III |
 
+## Download
+
+- **Latest Release Page:** [GitHub Releases (Latest)](https://github.com/lowji194/war3-chat-translator-direct-hook/releases/latest) *(all versions: [Releases](https://github.com/lowji194/war3-chat-translator-direct-hook/releases))*
+- **Direct Download (`v1.0.0` Portable `win-x64`):** [War3ChatTranslator-DirectHook-v1.0.0-win-x64.zip](https://github.com/lowji194/war3-chat-translator-direct-hook/releases/download/v1.0.0/War3ChatTranslator-DirectHook-v1.0.0-win-x64.zip)
+
 ## Quick Start
 
-1. Download the latest portable archive from [Releases](https://github.com/lowji194/war3-chat-translator-direct-hook/releases), extract it, and run `War3ChatTranslator.exe` *(recommended: set Warcraft III display mode to **Windowed (Fullscreen) / Borderless** for overlay visibility)*.
+1. Download the portable archive from the [Latest Release](https://github.com/lowji194/war3-chat-translator-direct-hook/releases/latest) ([direct zip `v1.0.0`](https://github.com/lowji194/war3-chat-translator-direct-hook/releases/download/v1.0.0/War3ChatTranslator-DirectHook-v1.0.0-win-x64.zip)), extract it, and run `War3ChatTranslator.exe` *(recommended: set Warcraft III display mode to **Windowed (Fullscreen) / Borderless** for overlay visibility)*.
 2. Open the **AI Settings** tab, set your incoming/outgoing target languages and excluded player name(s), then configure **Gemini** and/or **AI Custom** (`/v1/chat/completions` endpoint, optional Bearer token, model).
 3. Click **Test Translate** to verify routing and fallback, then enable **Watch** on the **Chat** tab.
 
