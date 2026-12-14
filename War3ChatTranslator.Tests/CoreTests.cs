@@ -248,6 +248,18 @@ public sealed class GeminiServiceTests
         Assert.Equal(["gemini-2.5-flash"], geminiModels);
         Assert.Equal(["gpt-4o-mini", "deepseek-chat"], customModels);
     }
+
+    [Theory]
+    [InlineData("Lowji", "lowji", true)]
+    [InlineData("Lowji#1234", "lowji", true)]
+    [InlineData("Lowji#1234", "Other, Lowji#1234", true)]
+    [InlineData("Lowji#9999", "Lowji#1234", false)]
+    [InlineData("EnemyPlayer", "lowji, friend", false)]
+    [InlineData("Lowji", "", false)]
+    public void IsExcludedPlayer_MatchesExactBaseAndCommaList(string chatPlayer, string excluded, bool expected)
+    {
+        Assert.Equal(expected, ChatMonitor.IsExcludedPlayer(chatPlayer, excluded));
+    }
 }
 
 public sealed class War3MemoryChatReaderTests
@@ -347,20 +359,35 @@ public sealed class KeyboardAndInputTests
         var expectedY = 50 + expectedBaseTop + (int)Math.Round(height * 1.20);
         Assert.Equal(116, x);
         Assert.Equal(expectedY, y);
-        Assert.InRange(width, 320, 480);
-        Assert.InRange(height, 160, 240);
+        Assert.InRange(width, 380, 620);
+        Assert.InRange(height, 190, 300);
     }
 
     [Fact]
     public void OverlayRenderer_TextOnlyHasTransparentBackground_FrameHasFilledPanel()
     {
-        var lines = new[] { new OverlayChatLine("PlayerOne: Đẩy mid", "#FF0303") };
+        var now = DateTime.UtcNow;
+        var lines = new[] { new OverlayChatLine("PlayerOne: Đẩy mid", "#FF0303", now) };
 
-        using var textOnlyBmp = OverlayRenderer.RenderBitmap(lines, 360, 180, OverlayDisplayMode.TextOnly);
-        using var framedBmp = OverlayRenderer.RenderBitmap(lines, 360, 180, OverlayDisplayMode.FrameAndText);
+        using var textOnlyBmp = OverlayRenderer.RenderBitmap(lines, 400, 200, OverlayDisplayMode.TextOnly, nowUtc: now);
+        using var framedBmp = OverlayRenderer.RenderBitmap(lines, 400, 200, OverlayDisplayMode.FrameAndText, nowUtc: now);
 
         // Góc dưới phải không có chữ phải trong suốt hoàn toàn ở TextOnly, còn FrameAndText có nền mờ.
-        Assert.Equal(0, textOnlyBmp.GetPixel(340, 165).A);
-        Assert.True(framedBmp.GetPixel(340, 165).A > 150);
+        Assert.Equal(0, textOnlyBmp.GetPixel(380, 185).A);
+        Assert.True(framedBmp.GetPixel(380, 185).A > 150);
+    }
+
+    [Fact]
+    public void OverlayRenderer_ComputeOpacity_Holds15sThenFadesOut()
+    {
+        var created = new DateTime(2026, 12, 14, 10, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(1f, OverlayRenderer.ComputeOpacity(created, created.AddSeconds(14.9)));
+        Assert.Equal(1f, OverlayRenderer.ComputeOpacity(created, created.AddSeconds(15.0)));
+
+        var midFade = OverlayRenderer.ComputeOpacity(created, created.AddSeconds(16.25));
+        Assert.InRange(midFade, 0.45f, 0.55f);
+
+        Assert.Equal(0f, OverlayRenderer.ComputeOpacity(created, created.AddSeconds(17.5)));
+        Assert.Equal(0f, OverlayRenderer.ComputeOpacity(created, created.AddSeconds(20.0)));
     }
 }

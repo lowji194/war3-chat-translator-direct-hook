@@ -172,8 +172,8 @@ public static class NativeMethods
     public static (int X, int Y, int Width, int Height) CalculateOverlayBounds(
         int clientX, int clientY, int clientWidth, int clientHeight)
     {
-        var width = Math.Clamp((int)(clientWidth * 0.34), 320, 480);
-        var height = Math.Clamp((int)(clientHeight * 0.22), 160, 240);
+        var width = Math.Clamp((int)(clientWidth * 0.42), 380, 620);
+        var height = Math.Clamp((int)(clientHeight * 0.26), 190, 300);
         var x = clientX + 16;
         // Vị trí cũ (0.14 * clientHeight) + dịch xuống đúng kích thước overlay + 20% (1.20 * height).
         var baseTop = (int)(clientHeight * 0.14);

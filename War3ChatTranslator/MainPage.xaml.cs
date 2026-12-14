@@ -61,6 +61,7 @@ public sealed partial class MainPage : Page
             OutgoingLanguageBox.Text = string.IsNullOrWhiteSpace(_settings.OutgoingTargetLanguage)
                 ? "English"
                 : _settings.OutgoingTargetLanguage;
+            ExcludedPlayerBox.Text = _settings.ExcludedPlayerNames ?? "";
 
             PrimaryProviderBox.SelectedIndex = _settings.PrimaryProvider == AiProviderKind.Custom ? 1 : 0;
             FallbackToggle.IsOn = _settings.AutoFallback;
@@ -89,7 +90,7 @@ public sealed partial class MainPage : Page
         }
 
         _overlayTimer = DispatcherQueue.CreateTimer();
-        _overlayTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _overlayTimer.Interval = TimeSpan.FromMilliseconds(150);
         _overlayTimer.Tick += (_, _) => SyncOverlayPlacement();
 
         var hasGemini = !string.IsNullOrWhiteSpace(_geminiKey);
@@ -151,11 +152,17 @@ public sealed partial class MainPage : Page
             OverlayModeSettingsBox.Items[1] = T("Chỉ text (trong suốt)", "Text only (transparent)");
             OverlayModeSettingsBox.SelectedIndex = setIdx;
 
-            LangCardHeader.Text = T("NGÔN NGỮ DỊCH", "TRANSLATION LANGUAGES");
+            LangCardHeader.Text = T("NGÔN NGỮ DỊCH & TÀI KHOẢN", "LANGUAGES & ACCOUNT");
             IncomingLanguageBox.Header = T("Chat đến dịch sang", "Incoming target language");
             IncomingLanguageBox.PlaceholderText = T("VD: Vietnamese, English", "e.g. Vietnamese, English");
             OutgoingLanguageBox.Header = T("Chat đi dịch sang", "Outgoing target language");
             OutgoingLanguageBox.PlaceholderText = T("VD: English, Chinese", "e.g. English, Chinese");
+            ExcludedPlayerBox.Header = T(
+                "Tên tài khoản loại trừ (không dịch chat của chính bạn)",
+                "Excluded player name(s) (skip self-chat)");
+            ExcludedPlayerBox.PlaceholderText = T(
+                "VD: TenCuaBan hoặc Ten#1234 (cách nhau dấu ,)",
+                "e.g. YourName or Name#1234 (comma-separated)");
 
             AiSourceHeader.Text = T("NGUỒN AI & FALLBACK 2 CHIỀU", "AI SOURCE & 2-WAY FALLBACK");
             PrimaryProviderBox.Header = T("AI mặc định", "Default AI");
@@ -321,6 +328,7 @@ public sealed partial class MainPage : Page
 
     private void ChatTab_Click(object sender, RoutedEventArgs e)
     {
+        if (!_loadingUi) PersistSettingsFromUi();
         ChatPanel.Visibility = Visibility.Visible;
         SettingsPanel.Visibility = Visibility.Collapsed;
         UpdateTabStyles(isChatTab: true);
@@ -470,6 +478,7 @@ public sealed partial class MainPage : Page
             OutgoingTargetLanguage = string.IsNullOrWhiteSpace(OutgoingLanguageBox.Text)
                 ? "English"
                 : OutgoingLanguageBox.Text.Trim(),
+            ExcludedPlayerNames = ExcludedPlayerBox.Text.Trim(),
             OverlayMode = OverlayModeQuickBox.SelectedIndex == 1 ? OverlayDisplayMode.TextOnly : OverlayDisplayMode.FrameAndText,
             OverlayEnabled = OverlayToggle.IsOn
         };
@@ -495,6 +504,7 @@ public sealed partial class MainPage : Page
                 CustomModel = _settings.CustomModel,
                 IncomingTargetLanguage = _settings.IncomingTargetLanguage,
                 OutgoingTargetLanguage = _settings.OutgoingTargetLanguage,
+                ExcludedPlayerNames = _settings.ExcludedPlayerNames,
                 OverlayMode = _settings.OverlayMode,
                 OverlayEnabled = _settings.OverlayEnabled
             };
@@ -753,7 +763,8 @@ public sealed partial class MainPage : Page
         {
             TranslationItems.RemoveAt(TranslationItems.Count - 1);
         }
-        _overlay?.AddMessage(new OverlayChatLine(entry.DisplayText, entry.ColorHex));
+        _overlay?.AddMessage(new OverlayChatLine(entry.DisplayText, entry.ColorHex, DateTime.UtcNow));
+        SyncOverlayPlacement();
     });
 
     private void OnMonitorStatus(string message) => DispatcherQueue.TryEnqueue(() =>
@@ -809,6 +820,7 @@ public sealed partial class MainPage : Page
             var entry = new TranslationItem(input, res.Text, youLabel, res.UsedFallback ? "FALLBACK" : "OUT", "#3F81F5");
             TranslationItems.Insert(0, entry);
             OutgoingBox.Text = "";
+            _monitor?.RegisterOutgoingEcho(res.Text);
             await NativeMethods.SendWarcraftChatAsync(res.Text);
             var fallbackName = res.UsedProvider == AiProviderKind.Gemini ? "Gemini" : "AI Custom";
             SetStatus(

@@ -27,6 +27,7 @@ public sealed class AppSettings
     public string CustomModel { get; set; } = "gpt-4o-mini";
     public string IncomingTargetLanguage { get; set; } = "Vietnamese";
     public string OutgoingTargetLanguage { get; set; } = "English";
+    public string ExcludedPlayerNames { get; set; } = "";
     public OverlayDisplayMode OverlayMode { get; set; } = OverlayDisplayMode.FrameAndText;
     public bool OverlayEnabled { get; set; } = true;
 }

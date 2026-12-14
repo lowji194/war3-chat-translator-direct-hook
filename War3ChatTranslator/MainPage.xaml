@@ -136,10 +136,10 @@
         <!-- TAB 2: CÀI ĐẶT AI & NGÔN NGỮ -->
         <ScrollViewer x:Name="SettingsPanel" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="10" Padding="0,0,2,4">
-                <!-- Ngôn ngữ dịch -->
+                <!-- Ngôn ngữ dịch & tài khoản loại trừ -->
                 <Border Style="{StaticResource War3CardStyle}">
                     <StackPanel Spacing="8">
-                        <TextBlock x:Name="LangCardHeader" Text="NGÔN NGỮ DỊCH" FontSize="11.5" FontWeight="Bold"
+                        <TextBlock x:Name="LangCardHeader" Text="NGÔN NGỮ DỊCH &amp; TÀI KHOẢN" FontSize="11.5" FontWeight="Bold"
                                    Foreground="{StaticResource War3GoldBrush}" CharacterSpacing="60" />
                         <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
@@ -153,6 +153,10 @@
                                      PlaceholderText="VD: English, Chinese"
                                      Text="English" LostFocus="SettingsInput_LostFocus" />
                         </Grid>
+                        <TextBox x:Name="ExcludedPlayerBox"
+                                 Header="Tên tài khoản loại trừ (không dịch chat của chính bạn)"
+                                 PlaceholderText="VD: TenCuaBan hoặc Ten#1234 (cách nhau dấu ,)"
+                                 LostFocus="SettingsInput_LostFocus" />
                     </StackPanel>
                 </Border>
 

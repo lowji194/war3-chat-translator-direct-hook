@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace War3ChatTranslator;
 
 public sealed class ChatMonitor : IDisposable
@@ -12,6 +14,7 @@ public sealed class ChatMonitor : IDisposable
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
     private readonly Queue<string> _seenOrder = new();
     private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, DateTime> _recentOutgoingEchoes = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
     private string _lastStatus = "";
@@ -33,6 +36,65 @@ public sealed class ChatMonitor : IDisposable
     }
 
     public void Start() => _loop ??= Task.Run(() => MonitorLoopAsync(_stop.Token));
+
+    public void RegisterOutgoingEcho(string sentMessage)
+    {
+        var normalized = NormalizeMessage(sentMessage);
+        if (normalized.Length > 0)
+        {
+            _recentOutgoingEchoes[normalized] = DateTime.UtcNow.AddSeconds(15);
+        }
+    }
+
+    public static bool IsExcludedPlayer(string? chatPlayer, string? excludedNames)
+    {
+        if (string.IsNullOrWhiteSpace(chatPlayer) || string.IsNullOrWhiteSpace(excludedNames))
+        {
+            return false;
+        }
+
+        var actual = chatPlayer.Trim();
+        var hashIdx = actual.IndexOf('#');
+        var actualBase = hashIdx > 0 ? actual[..hashIdx] : actual;
+
+        var entries = excludedNames.Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var entry in entries)
+        {
+            if (entry.Length == 0) continue;
+            if (string.Equals(actual, entry, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            // Nếu người dùng nhập tên không kèm #BattleTag, tự khớp cả dạng Name#1234 trong game.
+            if (!entry.Contains('#') && string.Equals(actualBase, entry, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool ConsumeRecentOutgoingEcho(string message)
+    {
+        var normalized = NormalizeMessage(message);
+        if (normalized.Length == 0) return false;
+
+        if (_recentOutgoingEchoes.TryGetValue(normalized, out var expiresAt))
+        {
+            if (DateTime.UtcNow <= expiresAt)
+            {
+                _recentOutgoingEchoes.TryRemove(normalized, out _);
+                return true;
+            }
+            _recentOutgoingEchoes.TryRemove(normalized, out _);
+        }
+        return false;
+    }
+
+    private static string NormalizeMessage(string text)
+        => string.Join(' ', (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
     private async Task MonitorLoopAsync(CancellationToken ct)
     {
@@ -66,9 +128,16 @@ public sealed class ChatMonitor : IDisposable
                     var key = line.Player + "\n" + line.Message;
                     if (_seen.Contains(key)) continue;
 
+                    cfg = _settings();
+                    if (IsExcludedPlayer(line.Player, cfg.ExcludedPlayerNames) ||
+                        ConsumeRecentOutgoingEcho(line.Message))
+                    {
+                        MarkSeen(key);
+                        continue;
+                    }
+
                     try
                     {
-                        cfg = _settings();
                         isEn = string.Equals(cfg.UiLanguage, "en", StringComparison.OrdinalIgnoreCase);
                         var targetLang = string.IsNullOrWhiteSpace(cfg.IncomingTargetLanguage)
                             ? "Vietnamese"

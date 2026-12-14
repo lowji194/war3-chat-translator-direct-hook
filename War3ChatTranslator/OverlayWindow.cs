@@ -117,22 +117,24 @@ public sealed class OverlayWindow : IDisposable
             return;
         }
 
-        // Trong chế độ Chỉ text khi chưa có tin nhắn nào thì không cần vẽ hộp rỗng.
-        if (_mode == OverlayDisplayMode.TextOnly && _lines.Count == 0)
+        var now = DateTime.UtcNow;
+        var removed = _lines.RemoveAll(l => OverlayRenderer.ComputeOpacity(l.CreatedAtUtc, now) <= 0.01f) > 0;
+        if (_lines.Count == 0)
         {
             Hide();
             return;
         }
 
+        var isFading = _lines.Any(l => OverlayRenderer.ComputeOpacity(l.CreatedAtUtc, now) < 0.999f);
         var boundsChanged = !_visible || _x != x || _y != y || _width != width || _height != height;
         _x = x;
         _y = y;
         _width = width;
         _height = height;
 
-        if (boundsChanged || _dirty)
+        if (boundsChanged || _dirty || removed || isFading)
         {
-            RedrawLayeredBitmap();
+            RedrawLayeredBitmap(now);
         }
 
         if (!_visible)
@@ -181,12 +183,12 @@ public sealed class OverlayWindow : IDisposable
             nint.Zero, nint.Zero, hInstance, nint.Zero);
     }
 
-    private void RedrawLayeredBitmap()
+    private void RedrawLayeredBitmap(DateTime? nowUtc = null)
     {
         if (_hwnd == nint.Zero) return;
         _dirty = false;
 
-        using var bitmap = OverlayRenderer.RenderBitmap(_lines, _width, _height, _mode, _isEnglish);
+        using var bitmap = OverlayRenderer.RenderBitmap(_lines, _width, _height, _mode, _isEnglish, nowUtc);
         var screenDc = GetDC(nint.Zero);
         var memDc = CreateCompatibleDC(screenDc);
         var hBitmap = bitmap.GetHbitmap(Color.FromArgb(0));
