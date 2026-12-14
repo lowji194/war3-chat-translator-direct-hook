@@ -59,6 +59,12 @@ Công cụ dịch chat theo thời gian thực kèm overlay click-through trong 
 
 ---
 
+## Donate / Ủng hộ
+
+- Support the project / Ủng hộ tác giả: **[https://theloi.io.vn/pay](https://theloi.io.vn/pay)**
+
+---
+
 ## Build & Test (.NET 8 Windows x64)
 
 ```powershell

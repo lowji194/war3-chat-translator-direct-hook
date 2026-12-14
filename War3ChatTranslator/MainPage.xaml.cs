@@ -118,6 +118,11 @@ public sealed partial class MainPage : Page
         _overlay?.SetUiLanguage(_isEnglish);
     }
 
+    private async void DonateButton_Click(object sender, RoutedEventArgs e)
+    {
+        await Launcher.LaunchUriAsync(new Uri("https://theloi.io.vn/pay"));
+    }
+
     private void ApplyUiLanguage()
     {
         _loadingUi = true;
@@ -179,6 +184,9 @@ public sealed partial class MainPage : Page
             var refreshTip = T("Tải lại danh sách model", "Reload models");
             ToolTipService.SetToolTip(RefreshGeminiModelsButton, refreshTip);
             ToolTipService.SetToolTip(RefreshCustomModelsButton, refreshTip);
+            ToolTipService.SetToolTip(DonateButton, T(
+                "Ủng hộ tác giả (https://theloi.io.vn/pay)",
+                "Support the author (https://theloi.io.vn/pay)"));
 
             OverlayCardHeader.Text = T("HIỂN THỊ OVERLAY TRONG GAME", "IN-GAME OVERLAY");
             OverlayModeSettingsBox.Header = T("Kiểu Overlay (click xuyên qua)", "Overlay mode (click-through)");

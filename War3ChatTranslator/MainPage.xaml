@@ -10,10 +10,11 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Thanh Tab + Nút đổi ngôn ngữ VI/EN -->
-        <Grid Grid.Row="0" ColumnSpacing="8">
+        <!-- Thanh Tab + Nút Donate & Đổi ngôn ngữ VI/EN -->
+        <Grid Grid.Row="0" ColumnSpacing="6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Grid Background="{StaticResource War3PanelBrush}" BorderBrush="{StaticResource War3BronzeBorderBrush}"
@@ -27,7 +28,10 @@
                 <Button x:Name="AiTabButton" Grid.Column="1" HorizontalAlignment="Stretch"
                         Content="Cài đặt AI" Click="AiTab_Click" CornerRadius="6" Padding="8,6" />
             </Grid>
-            <Button x:Name="UiLangButton" Grid.Column="1" Content="VI" Width="46" Height="38"
+            <Button x:Name="DonateButton" Grid.Column="1" Content="♥ Donate" Height="38" Padding="10,6"
+                    Style="{StaticResource War3GoldButtonStyle}" Click="DonateButton_Click"
+                    ToolTipService.ToolTip="Ủng hộ tác giả (https://theloi.io.vn/pay)" />
+            <Button x:Name="UiLangButton" Grid.Column="2" Content="VI" Width="44" Height="38"
                     Style="{StaticResource War3GoldButtonStyle}" Click="UiLangButton_Click"
                     ToolTipService.ToolTip="Switch UI language (VI / EN)" />
         </Grid>
