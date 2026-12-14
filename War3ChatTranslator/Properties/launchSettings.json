@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "War3ChatTranslator (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "War3ChatTranslator (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
