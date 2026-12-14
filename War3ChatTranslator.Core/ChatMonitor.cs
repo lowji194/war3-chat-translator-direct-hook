@@ -42,7 +42,7 @@ public sealed class ChatMonitor : IDisposable
         var normalized = NormalizeMessage(sentMessage);
         if (normalized.Length > 0)
         {
-            _recentOutgoingEchoes[normalized] = DateTime.UtcNow.AddSeconds(15);
+            _recentOutgoingEchoes[normalized] = DateTime.UtcNow.AddSeconds(120);
         }
     }
 

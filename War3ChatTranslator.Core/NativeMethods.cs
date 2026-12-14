@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace War3ChatTranslator;
 
@@ -227,32 +229,116 @@ public static class NativeMethods
             throw new InvalidOperationException("Không tìm thấy cửa sổ Warcraft III.");
         }
 
-        ActivateWindow(hwnd);
-
-        var focused = false;
-        for (var i = 0; i < 20; i++)
+        if (IsIconic(hwnd))
         {
-            if (GetForegroundWindow() == hwnd)
-            {
-                focused = true;
-                break;
-            }
-            await Task.Delay(15, ct);
+            ShowWindow(hwnd, SW_RESTORE);
+            await Task.Delay(120, ct);
         }
 
-        if (!focused)
+        GetWindowThreadProcessId(hwnd, out var processId);
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType is not null)
+        {
+            var shell = Activator.CreateInstance(shellType);
+            if (shell is not null)
+            {
+                try
+                {
+                    var activated = shellType.InvokeMember(
+                        "AppActivate",
+                        BindingFlags.InvokeMethod,
+                        null,
+                        shell,
+                        [(int)processId]);
+
+                    if (activated is bool ok && !ok)
+                    {
+                        ActivateWindow(hwnd);
+                    }
+
+                    var focused = false;
+                    for (var i = 0; i < 20; i++)
+                    {
+                        if (GetForegroundWindow() == hwnd)
+                        {
+                            focused = true;
+                            break;
+                        }
+                        await Task.Delay(20, ct);
+                    }
+
+                    if (!focused)
+                    {
+                        ActivateWindow(hwnd);
+                        await Task.Delay(200, ct);
+                    }
+
+                    if (GetForegroundWindow() != hwnd)
+                    {
+                        throw new InvalidOperationException("Không chuyển được focus về Warcraft III.");
+                    }
+
+                    ReleaseStuckModifiers();
+                    await Task.Delay(120, ct);
+                    SendShellKeys(shellType, shell, "{ENTER}");
+                    await Task.Delay(260, ct);
+                    SendShellKeys(shellType, shell, EscapeSendKeys(message));
+                    await Task.Delay(200, ct);
+                    SendShellKeys(shellType, shell, "{ENTER}");
+                    return;
+                }
+                finally
+                {
+                    if (Marshal.IsComObject(shell))
+                    {
+                        Marshal.FinalReleaseComObject(shell);
+                    }
+                }
+            }
+        }
+
+        // Fallback dùng SendInput nếu WScript.Shell không khả dụng.
+        ActivateWindow(hwnd);
+        await Task.Delay(250, ct);
+        if (GetForegroundWindow() != hwnd)
         {
             throw new InvalidOperationException("Không chuyển được focus về Warcraft III.");
         }
 
         ReleaseStuckModifiers();
         SendScanKey(VK_RETURN);
-        await Task.Delay(60, ct);
-
+        await Task.Delay(220, ct);
         await SendTextFastAsync(message, ct);
-        await Task.Delay(40, ct);
-
+        await Task.Delay(160, ct);
         SendScanKey(VK_RETURN);
+    }
+
+    private static void SendShellKeys(Type shellType, object shell, string keys)
+        => shellType.InvokeMember("SendKeys", BindingFlags.InvokeMethod, null, shell, [keys]);
+
+    internal static string EscapeSendKeys(string text)
+    {
+        var sb = new StringBuilder(text.Length + 16);
+        foreach (var ch in text)
+        {
+            if (ch is '\r' or '\n') continue;
+            sb.Append(ch switch
+            {
+                '+' => "{+}",
+                '^' => "{^}",
+                '%' => "{%}",
+                '!' => "{!}",
+                '~' => "{~}",
+                '(' => "{(}",
+                ')' => "{)}",
+                '[' => "{[}",
+                ']' => "{]}",
+                '{' => "{{}",
+                '}' => "{}}",
+                _ => ch.ToString()
+            });
+        }
+        return sb.ToString();
     }
 
     internal static INPUT[] BuildInputsForText(string text, Func<char, short>? vkKeyScan = null, Func<uint, uint>? mapVirtualKey = null)
@@ -287,7 +373,6 @@ public static class NativeMethods
                 }
             }
 
-            // Fallback sang Unicode nếu không ánh xạ được sang phím layout hiện tại.
             inputs.Add(new INPUT
             {
                 type = INPUT_KEYBOARD,

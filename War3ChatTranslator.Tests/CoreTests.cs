@@ -260,6 +260,13 @@ public sealed class GeminiServiceTests
     {
         Assert.Equal(expected, ChatMonitor.IsExcludedPlayer(chatPlayer, excluded));
     }
+
+    [Fact]
+    public void EscapeSendKeys_EscapesSpecialCharsAndStripsNewlines()
+    {
+        Assert.Equal("gg {+} push {(}mid{)}{!}{^}{%}{~}{[}{]}{{}{}}",
+            NativeMethods.EscapeSendKeys("gg + push (mid)\r\n!^%~[]{}"));
+    }
 }
 
 public sealed class War3MemoryChatReaderTests
