@@ -19,11 +19,7 @@
 
         <TitleBar x:Name="AppTitleBar"
                   Title="WAR3 CHAT TRANSLATOR"
-                  Subtitle="Direct Hook • Dual AI">
-            <TitleBar.IconSource>
-                <ImageIconSource ImageSource="Assets/AppLogo.png" />
-            </TitleBar.IconSource>
-        </TitleBar>
+                  Subtitle="Direct Hook • Dual AI" />
 
         <Frame x:Name="RootFrame" Grid.Row="1" />
     </Grid>

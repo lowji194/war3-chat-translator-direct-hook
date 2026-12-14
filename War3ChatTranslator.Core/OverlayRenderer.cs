@@ -81,7 +81,7 @@ public static class OverlayRenderer
             topY += 24f;
         }
 
-        using var textFont = new Font("Segoe UI", 14.5f, FontStyle.Bold, GraphicsUnit.Point);
+        using var textFont = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Point);
         using var format = new StringFormat(StringFormatFlags.LineLimit)
         {
             Trimming = StringTrimming.EllipsisCharacter
@@ -89,14 +89,14 @@ public static class OverlayRenderer
 
         var maxTextWidth = Math.Max(40f, w - padX * 2f);
         var measured = new List<(OverlayChatLine Line, float Opacity, float Height)>(visibleEntries.Count);
-        var availableHeight = Math.Max(28f, h - topY - 8f);
+        var availableHeight = Math.Max(26f, h - topY - 8f);
         float usedHeight = 0f;
 
         for (var i = visibleEntries.Count - 1; i >= 0; i--)
         {
             var (line, opacity) = visibleEntries[i];
             var size = g.MeasureString(line.DisplayText, textFont, (int)maxTextWidth, format);
-            var lineHeight = Math.Max(24f, size.Height + 4f);
+            var lineHeight = Math.Max(22f, size.Height + 3f);
             if (usedHeight + lineHeight > availableHeight && measured.Count > 0)
             {
                 break;
@@ -111,12 +111,12 @@ public static class OverlayRenderer
         foreach (var (line, opacity, lineHeight) in measured)
         {
             var box = new RectangleF(padX, cursorY, maxTextWidth, lineHeight);
-            var shadowAlpha = (int)((mode == OverlayDisplayMode.TextOnly ? 242 : 200) * opacity);
+            var shadowAlpha = (int)((mode == OverlayDisplayMode.TextOnly ? 225 : 185) * opacity);
             using var shadowBrush = new SolidBrush(Color.FromArgb(shadowAlpha, 4, 6, 10));
 
             var shadowOffsets = mode == OverlayDisplayMode.TextOnly
-                ? new (float Dx, float Dy)[] { (-1.5f, 0f), (1.5f, 0f), (0f, -1.5f), (0f, 1.5f), (1.5f, 1.8f) }
-                : new (float Dx, float Dy)[] { (1.2f, 1.2f) };
+                ? new (float Dx, float Dy)[] { (1f, 1f), (0f, 1f) }
+                : new (float Dx, float Dy)[] { (1f, 1f) };
 
             foreach (var (dx, dy) in shadowOffsets)
             {
