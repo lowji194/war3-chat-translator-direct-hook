@@ -317,6 +317,46 @@ public sealed class War3MemoryChatReaderTests
         Assert.Contains(lines, l => l.Player == "ObsNick" && l.Message == "nice play" && l.ColorHex == "#0042FF");
         Assert.Contains(lines, l => l.Player == "Helper" && l.Message == "xin chào" && l.ColorHex == "#1CA7EA");
     }
+
+    [Fact]
+    public void ParseChatLines_ParsesLobbyJsonAndIgnoresPublicGeneralChat()
+    {
+        var padding = new string('\0', 128);
+        var raw =
+            padding +
+            "\"gameChat\":{\"name\":\"Lobby\",\"gameName\":\"CHS\",\"members\":[{\"name\":\"theloi194#1903\"}]}" +
+            padding +
+            "\"message\":{\"content\":\"OK grabbing coffee\",\"type\":\"message\",\"sender\":\"KillerLama66#1789\",\"channelName\":\"CHS\",\"channelDisplayName\":\"CHS\",\"source\":\"gameChat\"}" +
+            padding +
+            "\"message\":{\"content\":\"đánh bản đồ {v2} \\\"nhanh\\\"\\nnhé\",\"type\":\"message\",\"sender\":\"BanMoi#2026\",\"source\":\"lan\"}" +
+            padding +
+            "\"message\":{\"content\":\"go top\",\"type\":\"message\",\"sender\":\"Mate#11\",\"source\":\"party\"}" +
+            padding +
+            "\"message\":{\"content\":\"join room 1\",\"type\":\"message\",\"sender\":\"Friend#22\",\"source\":\"whisper\"}" +
+            padding +
+            "\"message\":{\"content\":\"spam general\",\"type\":\"message\",\"sender\":\"Stranger#99\",\"source\":\"auroraChat\"}" +
+            padding;
+
+        var bytes = Encoding.UTF8.GetBytes(raw);
+        Assert.True(War3MemoryChatReader.ContainsChatMarker(bytes));
+
+        var lines = War3MemoryChatReader.ParseChatLines(bytes);
+
+        Assert.Equal(4, lines.Count);
+        Assert.Contains(lines, l => l.Player == "KillerLama66#1789" && l.Message == "OK grabbing coffee" && l.ColorHex == "#FFB266");
+        Assert.Contains(lines, l => l.Player == "BanMoi#2026" && l.Message == "đánh bản đồ {v2} \"nhanh\" nhé" && l.ColorHex == "#FFB266");
+        Assert.Contains(lines, l => l.Player == "Mate#11" && l.Message == "go top" && l.ColorHex == "#7FEAFF");
+        Assert.Contains(lines, l => l.Player == "Friend#22" && l.Message == "join room 1" && l.ColorHex == "#FF7FEA");
+        Assert.DoesNotContain(lines, l => l.Player == "Stranger#99");
+    }
+
+    [Fact]
+    public void ContainsChatMarker_IgnoresLobbyMemberListWithoutMessageType()
+    {
+        var lobbyRoster = Encoding.UTF8.GetBytes(
+            "\"gameChat\":{\"name\":\"Lobby\",\"gameName\":\"CHS\",\"members\":[{\"name\":\"Player#1\"}]}");
+        Assert.False(War3MemoryChatReader.ContainsChatMarker(lobbyRoster));
+    }
 }
 
 public sealed class KeyboardAndInputTests

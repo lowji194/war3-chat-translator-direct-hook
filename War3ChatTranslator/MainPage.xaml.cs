@@ -562,8 +562,8 @@ public sealed partial class MainPage : Page
     {
         var outLang = GetSettingsSnapshot().OutgoingTargetLanguage;
         OutgoingBox.PlaceholderText = T(
-            $"Enter trong game để nhập → dịch sang {outLang}",
-            $"Press Enter in-game to translate → {outLang}");
+            $"Enter trong game/phòng host → dịch sang {outLang}",
+            $"Press Enter in-game/lobby to translate → {outLang}");
     }
 
     private async void TestTranslate_Click(object sender, RoutedEventArgs e)
